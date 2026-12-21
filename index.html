@@ -2,7 +2,7 @@
 <html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bati Red Cross '77' Secondary School — Online Exam System v12.1 (Math — Link, Lock &amp; Cloud Pro)</title>
+  <title>Bati Red Cross '77' Secondary School — Online Exam System v12.1 (Link, Lock &amp; Cloud Pro)</title>
   <!-- KaTeX for crisp mathematical equations -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   <script defer="" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
@@ -695,7 +695,7 @@
       <div class="card" style="border-top:5px solid var(--accent);">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
           <div>
-            <h2 style="margin:0; color:var(--accent);">🛠️ Teacher Control &amp; Exam Management v12.1 (Math)</h2>
+            <h2 style="margin:0; color:var(--accent);">🛠️ Teacher Control &amp; Exam Management v12.1</h2>
 <button type="button" onclick="publishExam()" style="width:100%;padding:14px;margin:10px 0;font-size:1.1rem;font-weight:700;background:#15803d;color:#fff;border:0;border-radius:8px">🚀 Publish to Students</button>
             <p style="margin:3px 0 0; color:var(--muted); font-size:0.86rem;">Manage Active Exam, Question Bank, Archive, Security Settings, JSON Import/Export &amp; Roll-Sorted Roster.</p>
           </div>
@@ -1163,7 +1163,8 @@ C) 5
 D) 6
 Answer: B"></textarea>
             <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" onclick="parseBulkQuestionsToBank()">⚡ Parse &amp; Add to Bank</button>
+              <button class="btn btn-primary btn-sm" onclick="parseBulkQuestionsToBank(false)">⚡ Parse &amp; Add to Bank</button>
+              <button class="btn btn-accent btn-sm" onclick="parseBulkQuestionsToBank(true)">⚡ Parse &amp; Add to Active Exam</button>
               <button class="btn btn-light btn-sm" onclick="syncActiveToBank()">⬆️ Copy Active Exam into Bank</button>
             </div>
           </div>
@@ -3574,7 +3575,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     }
 
     function restoreDefaultGrade12Exam() {
-      if (!confirm("Restore original 30 Grade 12 Math questions?")) return;
+      if (!confirm("Restore the original sample exam (30 Grade 12 Math questions)? This replaces the Active Exam.")) return;
       questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
       localStorage.setItem(K_QS, JSON.stringify(questions));
       renderTeacherQuestionsList();
@@ -3677,7 +3678,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       reader.readAsText(file);
     }
 
-    function parseBulkQuestionsToBank() {
+    function parseBulkQuestionsToBank(toActive) {
       const raw = document.getElementById("bulkPasteInput").value.trim();
       const topic = document.getElementById("bulkTopicInput").value.trim() || "Imported";
       if (!raw) { alert("Paste questions first."); return; }
@@ -3699,11 +3700,19 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         added.push({ id: Date.now() + Math.random(), topic, type: "mcq", points: 1, prompt, options: opts, correct });
       });
       if (added.length > 0) {
-        questionBank.push(...added);
-        localStorage.setItem(K_BANK, JSON.stringify(questionBank));
+        if (toActive) {
+          questions.push(...added);
+          localStorage.setItem(K_QS, JSON.stringify(questions));
+          renderTeacherQuestionsList();
+          applyConfigToUI();
+          renderMathNow(document.body);
+        } else {
+          questionBank.push(...added);
+          localStorage.setItem(K_BANK, JSON.stringify(questionBank));
+          renderQuestionBank();
+        }
         document.getElementById("bulkPasteInput").value = "";
-        renderQuestionBank();
-        alert(`Parsed & added ${added.length} question(s) to Question Bank!`);
+        alert(`Parsed & added ${added.length} question(s) to ${toActive ? "the Active Exam" : "Question Bank"}! Remember to Publish.`);
       } else {
         alert("Could not parse. Use format: 1. Question... \\n A) ... \\n B) ... \\n Answer: B");
       }
