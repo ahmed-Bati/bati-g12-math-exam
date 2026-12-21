@@ -678,7 +678,7 @@
     <section id="teacherAuthSection" class="hidden">
       <div class="card" style="max-width:440px; margin:40px auto; text-align:center;">
         <h3 style="margin-top:0; color:var(--primary);">🔐 Teacher / Admin Access</h3>
-        <p style="color:var(--muted); font-size:0.88rem;">Enter your Teacher Passcode (default: <code>9803</code>) or Master Admin Passcode (default: <code>AHMED2026</code>) to open the console.</p>
+        <p style="color:var(--muted); font-size:0.88rem;">Enter your Teacher or Admin Passcode to open the console.</p>
         <div class="form-group" style="text-align:left;">
           <label for="teacherPassInput">Passcode</label>
           <input type="password" id="teacherPassInput" class="form-control" placeholder="Enter passcode..." onkeydown="if(event.key==='Enter') verifyTeacherPass()">
@@ -1586,7 +1586,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
             </div>
             <div class="form-group">
               <label>Teacher Passcode</label>
-              <input type="text" id="cfgPasscode" class="form-control">
+              <input type="text" id="cfgPasscode" class="form-control" disabled placeholder="Fixed in code">
             </div>
             <div class="form-group" style="grid-column: span 2;">
               <label>Available Sections (comma-separated)</label>
@@ -1632,7 +1632,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
             </div>
             <div class="form-group">
               <label>Master Admin Passcode</label>
-              <input type="text" id="cfgMasterPasscode" class="form-control">
+              <input type="text" id="cfgMasterPasscode" class="form-control" disabled placeholder="Fixed in code">
             </div>
           </div>
 
@@ -1695,8 +1695,8 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
   "durationMinutes": 90,
   "targetTotalMarks": 30,
   "maxStudents": 50,
-  "passcode": "9803",
-  "masterPasscode": "AHMED2026",
+  "passcode": "",
+  "masterPasscode": "",
   "licenseActive": true,
   "licenseExpiry": "",
   "activationKey": "BATI-2026-EXAM",
@@ -2894,12 +2894,17 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("teacherPassInput").focus();
     }
 
-    function verifyTeacherPass() {
+    const TEACHER_HASH = "67f4a0842706abd6ddc90bdd6fce866704824b1fb48a76885207453b4ff3ebef";
+    const ADMIN_HASH = "60a881f78f88815d70bb0b1e6f82df4f7cf1a91be84219a267b5e017fca58f9d";
+
+    async function verifyTeacherPass() {
       const entered = document.getElementById("teacherPassInput").value.trim();
-      if (entered === String(config.masterPasscode || "AHMED2026")) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(entered));
+      const hash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      if (hash === ADMIN_HASH) {
         isAdminSession = true;
         switchMode("teacher");
-      } else if (entered === String(config.passcode || "9803")) {
+      } else if (hash === TEACHER_HASH) {
         isAdminSession = false;
         switchMode("teacher");
       } else {
@@ -3482,7 +3487,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("cfgLicenseActive").value = String(config.licenseActive !== false);
       document.getElementById("cfgLicenseExpiry").value = config.licenseExpiry || "";
       document.getElementById("cfgActivationKey").value = config.activationKey || "";
-      document.getElementById("cfgMasterPasscode").value = config.masterPasscode || "AHMED2026";
+      document.getElementById("cfgMasterPasscode").value = config.masterPasscode || "";
       document.getElementById("adminLicenseLockedNote").classList.toggle("hidden", isAdminSession);
       document.getElementById("adminLicenseControls").classList.toggle("hidden", !isAdminSession);
 
@@ -3880,7 +3885,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       config.shuffleQuestions = document.getElementById("cfgShuffleQ").value === "true";
       config.shuffleOptions = document.getElementById("cfgShuffleOpt").value === "true";
       config.defaultTheme = document.getElementById("cfgDefaultTheme").value;
-      config.passcode = document.getElementById("cfgPasscode").value.trim() || "9803";
+      config.passcode = document.getElementById("cfgPasscode").value.trim() || "";
       config.preventDuplicates = document.getElementById("cfgPreventDuplicates").value === "true";
       config.examEntryPasscode = document.getElementById("cfgExamEntryPasscode").value.trim();
       config.publishedExamUrl = document.getElementById("cfgPublishedUrl").value.trim();
@@ -3891,7 +3896,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         config.licenseActive = document.getElementById("cfgLicenseActive").value === "true";
         config.licenseExpiry = document.getElementById("cfgLicenseExpiry").value;
         config.activationKey = document.getElementById("cfgActivationKey").value.trim();
-        config.masterPasscode = document.getElementById("cfgMasterPasscode").value.trim() || "AHMED2026";
+        config.masterPasscode = document.getElementById("cfgMasterPasscode").value.trim() || "";
       }
 
       localStorage.setItem(K_CFG, JSON.stringify(config));
