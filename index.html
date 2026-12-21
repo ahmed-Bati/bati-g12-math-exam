@@ -696,6 +696,7 @@
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
           <div>
             <h2 style="margin:0; color:var(--accent);">🛠️ Teacher Control &amp; Exam Management v12.1 (Math)</h2>
+<button type="button" onclick="publishExam()" style="width:100%;padding:14px;margin:10px 0;font-size:1.1rem;font-weight:700;background:#15803d;color:#fff;border:0;border-radius:8px">🚀 Publish to Students</button>
             <p style="margin:3px 0 0; color:var(--muted); font-size:0.86rem;">Manage Active Exam, Question Bank, Archive, Security Settings, JSON Import/Export &amp; Roll-Sorted Roster.</p>
           </div>
           <button class="btn btn-light btn-sm" onclick="switchMode('student')">← Student View</button>
@@ -2667,7 +2668,66 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       window.addEventListener("online", () => flushPendingQueue(false));
       setInterval(checkExamScheduleLock, 1000);
       setTimeout(() => renderMathNow(document.body), 250);
+      syncPublishedExam();
     });
+
+    /* ===== AUTO PUBLISH / SYNC ===== */
+    const PUBLISH_URL = "https://script.google.com/macros/s/AKfycby87-RqMfpnioXVOrCMrVLPi-BEpukQXxV6OflgthKtsrd2jHQh7mf0yaUOwlz5W3QtRQ/exec";
+    const K_PUB_VER = "brc77_pub_version";
+    let isSyncing = false;
+    const publishReady = () => PUBLISH_URL.startsWith("https://");
+
+    async function syncPublishedExam() {
+      if (!publishReady()) return;
+      isSyncing = true;
+      const ctl = new AbortController();
+      const tid = setTimeout(() => ctl.abort(), 10000);
+      try {
+        const res = await fetch(PUBLISH_URL + "?t=" + Date.now(), { signal: ctl.signal });
+        const d = await res.json();
+        const have = Number(localStorage.getItem(K_PUB_VER)) || 0;
+        if (d && d.version > have && Array.isArray(d.questions) && d.questions.length && !isExamCurrentlyActive) {
+          config = Object.assign({}, config, d.config);
+          questions = d.questions;
+          localStorage.setItem(K_CFG, JSON.stringify(config));
+          localStorage.setItem(K_QS, JSON.stringify(questions));
+          localStorage.setItem(K_PUB_VER, String(d.version));
+          applyConfigToUI();
+          checkLicenseGate();
+          checkExamScheduleLock();
+          renderMathNow(document.body);
+        }
+      } catch (e) {
+        console.warn("Sync failed", e);
+      } finally {
+        clearTimeout(tid);
+        isSyncing = false;
+      }
+    }
+
+    async function publishExam() {
+      if (!publishReady()) { alert("Publish URL is not set yet."); return; }
+      if (!questions.length) { alert("No questions to publish."); return; }
+      const key = prompt("Publish key:");
+      if (!key) return;
+      const shared = Object.assign({}, config);
+      delete shared.passcode;
+      delete shared.masterPasscode;
+      delete shared.activationKey;
+      try {
+        const res = await fetch(PUBLISH_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ key: key, config: shared, questions: questions })
+        });
+        const r = await res.json();
+        if (!r.ok) { alert("Publish failed: " + r.error); return; }
+        localStorage.setItem(K_PUB_VER, String(r.version));
+        alert("✅ Published! Students get it when they open or refresh the link.");
+      } catch (e) {
+        alert("Publish failed. Check your internet and try again.");
+      }
+    }
 
     function checkExamScheduleLock() {
       const banner = document.getElementById("scheduleLockBanner");
@@ -2920,6 +2980,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     }
 
     function startExam() {
+      if (isSyncing) { alert("Loading the latest exam. Please try again in a few seconds."); return; }
       if (!isLicenseValid()) { checkLicenseGate(); return; }
       if (config.examUnlockTime) {
         const unlockMs = new Date(config.examUnlockTime).getTime();
