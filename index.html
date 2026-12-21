@@ -517,8 +517,8 @@
       </div>
       <div class="mode-switch no-print">
         <button id="btnThemeToggle" class="btn btn-outline btn-sm" onclick="toggleNightMode()" title="Switch Light / Night Mode">🌙 Night Mode</button>
-        <button id="btnStudentMode" class="btn btn-outline" onclick="switchMode('student')">🎓 Student Mode</button>
-        <button id="btnTeacherMode" class="btn btn-outline active" onclick="openTeacherAuth()">🔐 Teacher Mode</button>
+        <button id="btnStudentMode" class="btn btn-outline active" onclick="switchMode('student')">🎓 Student Mode</button>
+        <button id="btnTeacherMode" class="btn btn-outline" onclick="openTeacherAuth()">🔐 Teacher Mode</button>
       </div>
     </div>
   </header>
@@ -540,7 +540,7 @@
     </div>
 
     <!-- ==================== STUDENT MODE ==================== -->
-    <section id="studentSection" class="hidden">
+    <section id="studentSection" class="">
 
       <div class="card exam-banner">
         <h2 class="school-title" id="dispSchoolName">Bati Red Cross '77' Secondary School</h2>
@@ -691,7 +691,7 @@
     </section>
 
     <!-- ==================== TEACHER CONSOLE ==================== -->
-    <section id="teacherSection" class="">
+    <section id="teacherSection" class="hidden">
       <div class="card" style="border-top:5px solid var(--accent);">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
           <div>
@@ -712,7 +712,7 @@
         </div>
 
         <!-- TAB 1: ACTIVE EXAM QUESTIONS -->
-        <div id="tabQuestions" class="teacher-tab hidden">
+        <div id="tabQuestions" class="teacher-tab">
           <div class="card" style="background:var(--card-alt);">
             <h4 id="editorFormTitle" style="margin-top:0; color:var(--primary);">➕ Add Question to Active Exam</h4>
             <input type="hidden" id="editQIndex" value="-1">
@@ -1486,35 +1486,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
                   <th>#</th><th>Roll No.</th><th>Student Name</th><th>Grade</th><th>Section</th><th>Year</th><th>Score</th><th>%</th><th>Alerts</th><th>Status</th><th>Time</th>
                 </tr>
               </thead>
-              <tbody id="rosterTableBody">
-        <tr>
-          <td>1</td>
-          <td><strong></strong></td>
-          <td><strong>TEACHER TEST</strong></td>
-          <td>12</td>
-          <td>A</td>
-          <td></td>
-          <td><strong>0/0</strong></td>
-          <td>0%</td>
-          <td style="color:inherit; font-weight:400;">0</td>
-          <td>Submitted</td>
-          <td>0s</td>
-        </tr>
-      
-        <tr>
-          <td>2</td>
-          <td><strong></strong></td>
-          <td><strong>TEACHER TEST</strong></td>
-          <td>12</td>
-          <td>A</td>
-          <td></td>
-          <td><strong>0/0</strong></td>
-          <td>0%</td>
-          <td style="color:inherit; font-weight:400;">0</td>
-          <td>Submitted</td>
-          <td>0s</td>
-        </tr>
-      </tbody>
+              <tbody id="rosterTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -1644,7 +1616,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         </div>
 
         <!-- TAB 6: JSON IMPORT/EXPORT & STANDALONE HTML -->
-        <div id="tabShare" class="teacher-tab">
+        <div id="tabShare" class="teacher-tab hidden">
           <div class="card" style="background:var(--card-alt);">
             <h4 style="margin-top:0;">📂 JSON Data Management (Questions &amp; Full Backup)</h4>
             <p style="font-size:0.88rem; color:var(--muted);">Export your active exam, question bank, and archive as JSON files for easy editing in VS Code or sharing across computers.</p>
