@@ -1540,6 +1540,17 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
               <input type="datetime-local" id="cfgUnlockTime" class="form-control">
             </div>
             <div class="form-group">
+              <label>Exam Status (Open / Closed link)</label>
+              <select id="cfgExamStatus" class="form-control">
+                <option value="open">✅ OPEN — Students can start</option>
+                <option value="closed">⛔ CLOSED — Nobody can start</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Auto-Close Time (Optional)</label>
+              <input type="datetime-local" id="cfgCloseTime" class="form-control">
+            </div>
+            <div class="form-group">
               <label>Shuffle Questions</label>
               <select id="cfgShuffleQ" class="form-control">
                 <option value="true">🔀 Yes</option><option value="false">No</option>
@@ -2640,6 +2651,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       flushPendingQueue(false);
       window.addEventListener("online", () => flushPendingQueue(false));
       setInterval(checkExamScheduleLock, 1000);
+      setInterval(() => { if (!isExamCurrentlyActive) syncPublishedExam(); }, 60000);
       setTimeout(() => renderMathNow(document.body), 250);
       syncPublishedExam();
     });
@@ -2702,7 +2714,39 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       }
     }
 
+    function isExamClosed() {
+      if (config.examClosed) return true;
+      if (config.examCloseTime) {
+        const t = new Date(config.examCloseTime).getTime();
+        if (!isNaN(t) && Date.now() >= t) return true;
+      }
+      return false;
+    }
+
     function checkExamScheduleLock() {
+      const closedBox = (() => {
+        let el = document.getElementById("examClosedBanner");
+        if (!el) {
+          const ref = document.getElementById("scheduleLockBanner");
+          if (!ref) return null;
+          el = document.createElement("div");
+          el.id = "examClosedBanner";
+          el.className = "alert alert-danger hidden";
+          el.style.cssText = "margin-top:12px;font-weight:700;";
+          el.textContent = "⛔ This exam is closed. You can no longer start it.";
+          ref.parentNode.insertBefore(el, ref);
+        }
+        return el;
+      })();
+      if (isExamClosed()) {
+        if (closedBox) closedBox.classList.remove("hidden");
+        const b = document.getElementById("btnStartExam");
+        if (b) b.disabled = true;
+        const sb = document.getElementById("scheduleLockBanner");
+        if (sb) sb.classList.add("hidden");
+        return;
+      }
+      if (closedBox) closedBox.classList.add("hidden");
       const banner = document.getElementById("scheduleLockBanner");
       const btn = document.getElementById("btnStartExam");
       const txt = document.getElementById("dispUnlockTimeText");
@@ -2957,7 +3001,9 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       checkSavedAttemptBanner();
     }
 
-    function startExam() {
+    async function startExam() {
+      await syncPublishedExam();
+      if (isExamClosed()) { checkExamScheduleLock(); alert("This exam is closed."); return; }
       if (isSyncing) { alert("Loading the latest exam. Please try again in a few seconds."); return; }
       if (!isLicenseValid()) { checkLicenseGate(); return; }
       if (config.examUnlockTime) {
@@ -3446,6 +3492,8 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("cfgEnforceFullscreen").value = String(config.enforceFullscreen !== false);
       document.getElementById("cfgMaxWarnings").value = config.maxWarnings || 3;
       document.getElementById("cfgUnlockTime").value = config.examUnlockTime || "";
+      document.getElementById("cfgExamStatus").value = config.examClosed ? "closed" : "open";
+      document.getElementById("cfgCloseTime").value = config.examCloseTime || "";
       document.getElementById("cfgShuffleQ").value = String(config.shuffleQuestions !== false);
       document.getElementById("cfgShuffleOpt").value = String(config.shuffleOptions !== false);
       document.getElementById("cfgDefaultTheme").value = config.defaultTheme || "light";
@@ -3863,6 +3911,8 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       config.enforceFullscreen = document.getElementById("cfgEnforceFullscreen").value === "true";
       config.maxWarnings = Number(document.getElementById("cfgMaxWarnings").value) || 3;
       config.examUnlockTime = document.getElementById("cfgUnlockTime").value || "";
+      config.examClosed = document.getElementById("cfgExamStatus").value === "closed";
+      config.examCloseTime = document.getElementById("cfgCloseTime").value || "";
       config.shuffleQuestions = document.getElementById("cfgShuffleQ").value === "true";
       config.shuffleOptions = document.getElementById("cfgShuffleOpt").value === "true";
       config.defaultTheme = document.getElementById("cfgDefaultTheme").value;
@@ -3966,12 +4016,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     }
 
     function downloadBakedHtml() {
-      let src = document.documentElement.outerHTML;
-      src = src.replace(/const EMBEDDED_CONFIG = \{[\s\S]*?\};/, `const EMBEDDED_CONFIG = ${JSON.stringify(config, null, 2)};`);
-      src = src.replace(/const EMBEDDED_QUESTIONS = [\s\S]*?;/, `const EMBEDDED_QUESTIONS = ${JSON.stringify(questions, null, 2)};`);
-      src = src.replace(/const EMBEDDED_BANK = [\s\S]*?;/, `const EMBEDDED_BANK = ${JSON.stringify(questionBank, null, 2)};`);
-      src = src.replace(/const EMBEDDED_ARCHIVE = [\s\S]*?;/, `const EMBEDDED_ARCHIVE = ${JSON.stringify(examArchive, null, 2)};`);
-      downloadBlob("<!DOCTYPE html>\n" + src, "index.html", "text/html;charset=utf-8;");
+      alert("Not needed any more. Questions and settings reach students when you press Save, then Publish to Students. The student link never changes.");
     }
   </script>
 
