@@ -2600,7 +2600,14 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     let questions = loadJSON(K_QS, EMBEDDED_QUESTIONS, false);
     let questionBank = loadJSON(K_BANK, EMBEDDED_BANK, false);
     let examArchive = loadJSON(K_ARCH, EMBEDDED_ARCHIVE, false);
-    let submissions = loadJSON(K_SUB, [], false);
+    function normScore(v) {
+      if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) {
+        const d = new Date(new Date(v).getTime() + 12 * 3600 * 1000);
+        if (!isNaN(d)) return (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
+      }
+      return v;
+    }
+    let submissions = (loadJSON(K_SUB, [], false) || []).map(r => Object.assign({}, r, { score: normScore(r.score) }));
 
     let isAdminSession = false;
     let currentStudent = null;
@@ -3882,7 +3889,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         const res = await fetch(`${url}?action=getResults`);
         const json = await res.json();
         if (json && Array.isArray(json.results)) {
-          submissions = json.results;
+          submissions = json.results.map(r => Object.assign({}, r, { score: normScore(r.score) }));
           localStorage.setItem(K_SUB, JSON.stringify(submissions));
           renderRosterTable();
           applyConfigToUI();
