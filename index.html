@@ -505,6 +505,12 @@
       <button id="btnResumeFullscreen" class="btn btn-primary" style="font-size:1rem; padding:11px 22px;" onclick="resumeExamFullscreen()">
         🔒 Return to Fullscreen &amp; Continue
       </button>
+      <div id="unlockWrap" class="hidden">
+        <p style="color:#e2e8f0; margin-bottom:10px;">Your exam is locked. Ask your teacher to enter the unlock code.</p>
+        <input id="unlockInput" type="password" class="form-control" placeholder="Teacher unlock code" style="max-width:260px; margin:0 auto 10px;">
+        <button class="btn btn-primary" onclick="tryUnlock()">🔓 Unlock</button>
+        <div id="unlockErr" style="color:#f87171; margin-top:8px;"></div>
+      </div>
     </div>
   </div>
 
@@ -641,9 +647,9 @@
           <span style="font-size:0.84rem; color:var(--muted);" id="autoSaveBadge">💾 Auto-saved</span>
           <div style="display:flex; gap:8px;">
             <button id="btnNextQ" class="btn btn-primary" onclick="goNextQuestion()">Next Question ➡️</button>
-            <button id="btnSubmitTop" class="btn btn-accent" onclick="submitExam(false, 'Submitted')">✅ Submit Exam</button>
           </div>
         </div>
+        <div id="submitRow" class="hidden" style="margin-top:40px;text-align:center;"><button id="btnSubmitTop" class="btn btn-accent" style="width:100%;padding:14px;font-size:1.05rem;" onclick="submitExam(false, 'Submitted')">✅ Submit Exam</button></div>
       </div>
 
       <!-- Step 3: Student Submission Receipt (Score Hidden) -->
@@ -1586,6 +1592,10 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
             <div class="form-group">
               <label>Exam Entry Passcode (Optional)</label>
               <input type="text" id="cfgExamEntryPasscode" class="form-control" placeholder="Leave blank for open link entry">
+            </div>
+            <div class="form-group">
+              <label>Teacher Unlock Code (for locked student screens)</label>
+              <input type="text" id="cfgUnlockCode" class="form-control" placeholder="Leave blank to let students continue alone">
             </div>
             <div class="form-group" style="grid-column: span 2;">
               <label>Google Apps Script Web App URL</label>
@@ -2667,6 +2677,12 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     const PUBLISH_URL = "https://script.google.com/macros/s/AKfycby87-RqMfpnioXVOrCMrVLPi-BEpukQXxV6OflgthKtsrd2jHQh7mf0yaUOwlz5W3QtRQ/exec";
     const K_PUB_VER = "brc77_pub_version";
     let isSyncing = false;
+    const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    let wakeLock = null;
+    async function keepAwake() {
+      try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {}
+    }
+    function releaseAwake() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
     const publishReady = () => PUBLISH_URL.startsWith("https://");
 
     async function syncPublishedExam() {
@@ -2680,6 +2696,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         const have = Number(localStorage.getItem(K_PUB_VER)) || 0;
         if (d && d.version > have && Array.isArray(d.questions) && d.questions.length && !isExamCurrentlyActive) {
           config = Object.assign({}, config, d.config);
+          if ("examEntryHash" in d.config) { config.examEntryPasscode = ""; config.unlockCode = ""; }
           questions = d.questions;
           localStorage.setItem(K_CFG, JSON.stringify(config));
           localStorage.setItem(K_QS, JSON.stringify(questions));
@@ -2706,6 +2723,10 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       delete shared.passcode;
       delete shared.masterPasscode;
       delete shared.activationKey;
+      shared.unlockHash = config.unlockCode ? await sha256Hex(config.unlockCode) : (config.unlockHash || "");
+      delete shared.unlockCode;
+      shared.examEntryHash = config.examEntryPasscode ? await sha256Hex(config.examEntryPasscode) : (config.examEntryHash || "");
+      delete shared.examEntryPasscode;
       try {
         const res = await fetch(PUBLISH_URL, {
           method: "POST",
@@ -2882,7 +2903,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("capacityWarning").classList.toggle("hidden", !capped);
       document.getElementById("btnStartExam").disabled = capped;
       const passWrap = document.getElementById("examEntryPasscodeWrap");
-      if (passWrap) passWrap.classList.toggle("hidden", !(config.examEntryPasscode || "").trim());
+      if (passWrap) passWrap.classList.toggle("hidden", !((config.examEntryPasscode || "").trim() || config.examEntryHash));
     }
 
     function switchMode(mode) {
@@ -3031,9 +3052,10 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
         return;
       }
       const reqPass = (config.examEntryPasscode || "").trim();
-      if (reqPass) {
+      if (reqPass || config.examEntryHash) {
         const enteredPass = (document.getElementById("stuExamPasscode")?.value || "").trim();
-        if (enteredPass !== reqPass) {
+        const passOk = reqPass ? enteredPass === reqPass : (await sha256Hex(enteredPass)) === config.examEntryHash;
+        if (!passOk) {
           alert("Incorrect Exam Entry Passcode. Please ask your teacher.");
           return;
         }
@@ -3071,6 +3093,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("studentResultArea").classList.add("hidden");
       document.getElementById("examPaperArea").classList.remove("hidden");
       isExamCurrentlyActive = true;
+      examLocked = false; lastViolationAt = 0; keepAwake();
       document.body.classList.add("exam-active-mode");
       updateViolationUI();
       if (config.enforceFullscreen !== false) requestExamFullscreen();
@@ -3128,7 +3151,10 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       `;
 
       document.getElementById("btnPrevQ").disabled = currentQIndex === 0;
-      document.getElementById("btnNextQ").disabled = currentQIndex === total - 1;
+      const lastQ = currentQIndex === total - 1;
+      document.getElementById("btnNextQ").classList.toggle("hidden", lastQ);
+      document.getElementById("submitRow").classList.toggle("hidden", !lastQ);
+      if (lastQ) { const sb = document.getElementById("btnSubmitTop"); sb.disabled = true; setTimeout(() => { sb.disabled = false; }, 1500); }
       renderMathNow(stage);
     }
 
@@ -3180,6 +3206,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
        SECURITY: FULLSCREEN ENFORCEMENT, VIOLATION LOGGING & SCREENSHOT BLUR
        ========================================================================== */
     function requestExamFullscreen() {
+      if (IS_MOBILE) return;
       const el = document.documentElement;
       try {
         if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
@@ -3199,39 +3226,56 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       if (liveEl) liveEl.textContent = `${violationCount} / ${maxW}`;
     }
 
+    let lastViolationAt = 0, examLocked = false;
+    async function sha256Hex(t) {
+      const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+      return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
     function triggerSecurityViolation(reason) {
       if (!isExamCurrentlyActive) return;
+      const now = Date.now();
+      const merged = examLocked || now - lastViolationAt < 10000;
+      lastViolationAt = now;
+      if (merged) return;
       violationCount++;
       updateViolationUI();
       saveExamProgress();
-
+      examLocked = true;
       const maxW = Number(config.maxWarnings) || 3;
-      if (violationCount >= maxW) {
-        document.getElementById("securityOverlay").classList.add("hidden");
-        submitExam(true, `Auto-Locked (${reason})`);
-        return;
-      }
-
-      document.getElementById("secOverlayTitle").textContent = `Security Warning: ${reason}`;
-      document.getElementById("secOverlayCount").textContent = `${violationCount} / ${maxW}`;
+      const hasCode = !!(config.unlockCode || config.unlockHash);
+      document.getElementById("secOverlayTitle").textContent = `Exam Locked: ${reason}`;
+      document.getElementById("secOverlayCount").textContent = `${violationCount} / ${maxW}` + (violationCount >= maxW ? " - limit reached, your teacher will decide" : "");
+      document.getElementById("unlockWrap").classList.toggle("hidden", !hasCode);
+      document.getElementById("btnResumeFullscreen").classList.toggle("hidden", hasCode);
+      document.getElementById("unlockErr").textContent = "";
       document.getElementById("securityOverlay").classList.remove("hidden");
     }
 
+    async function tryUnlock() {
+      const v = (document.getElementById("unlockInput").value || "").trim();
+      const ok = config.unlockCode ? v === config.unlockCode : (await sha256Hex(v)) === config.unlockHash;
+      if (!ok) { document.getElementById("unlockErr").textContent = "Wrong code"; return; }
+      document.getElementById("unlockInput").value = "";
+      resumeExamFullscreen();
+    }
+
     function resumeExamFullscreen() {
+      examLocked = false; lastViolationAt = Date.now();
       document.getElementById("securityOverlay").classList.add("hidden");
-      if (config.enforceFullscreen !== false) requestExamFullscreen();
+      if (config.enforceFullscreen !== false && !IS_MOBILE) requestExamFullscreen();
     }
 
     document.addEventListener("fullscreenchange", () => {
-      if (isExamCurrentlyActive && config.enforceFullscreen !== false && !document.fullscreenElement) {
+      if (isExamCurrentlyActive && config.enforceFullscreen !== false && !IS_MOBILE && !document.fullscreenElement) {
         triggerSecurityViolation("Exited Fullscreen");
       }
     });
 
     document.addEventListener("visibilitychange", () => {
       if (isExamCurrentlyActive && document.hidden) {
-        triggerSecurityViolation("Switched Tab / Minimized");
-      }
+        triggerSecurityViolation("Switched Tab / Screen Off");
+      } else if (isExamCurrentlyActive) { keepAwake(); }
     });
 
     document.addEventListener("contextmenu", e => { if (isExamCurrentlyActive) e.preventDefault(); });
@@ -3257,10 +3301,12 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
     function submitExam(autoSubmitted, statusLabel) {
       if (!autoSubmitted) {
         const ans = Object.keys(studentAnswers).length;
-        if (ans < activeExamQuestions.length && !confirm(`You answered ${ans}/${activeExamQuestions.length} questions. Submit now?`)) return;
+        if (ans < activeExamQuestions.length && !confirm(`⚠️ You answered only ${ans} of ${activeExamQuestions.length} questions. Submit anyway?`)) return;
+        if (!confirm("Final confirmation: submit your exam now? You cannot change your answers after this.")) return;
       }
 
       isExamCurrentlyActive = false;
+      releaseAwake();
       clearInterval(timerInterval);
       document.body.classList.remove("exam-active-mode");
       document.getElementById("securityOverlay").classList.add("hidden");
@@ -3507,6 +3553,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       document.getElementById("cfgPasscode").value = config.passcode;
       document.getElementById("cfgPreventDuplicates").value = String(config.preventDuplicates !== false);
       document.getElementById("cfgExamEntryPasscode").value = config.examEntryPasscode || "";
+      document.getElementById("cfgUnlockCode").value = config.unlockCode || "";
       document.getElementById("cfgPublishedUrl").value = config.publishedExamUrl || (window.location.protocol.startsWith("http") ? window.location.href : "");
       document.getElementById("cfgSectionsList").value = (config.sections || []).join(", ");
       document.getElementById("cfgWebAppUrl").value = config.webAppUrl || "";
@@ -3926,6 +3973,7 @@ M834 80h400000v40h-400000z"></path></svg></span></span></span><span class="vlist
       config.passcode = document.getElementById("cfgPasscode").value.trim() || "";
       config.preventDuplicates = document.getElementById("cfgPreventDuplicates").value === "true";
       config.examEntryPasscode = document.getElementById("cfgExamEntryPasscode").value.trim();
+      config.unlockCode = document.getElementById("cfgUnlockCode").value.trim();
       config.publishedExamUrl = document.getElementById("cfgPublishedUrl").value.trim();
       config.sections = document.getElementById("cfgSectionsList").value.split(",").map(s => s.trim()).filter(Boolean);
       config.webAppUrl = document.getElementById("cfgWebAppUrl").value.trim();
